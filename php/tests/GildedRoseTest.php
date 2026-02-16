@@ -6,214 +6,484 @@ namespace Tests;
 
 use GildedRose\GildedRose;
 use GildedRose\Item;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-class GildedRoseTest extends TestCase
+final class GildedRoseTest extends TestCase
 {
-    public function testNormalItemAtSellDate(): void
+    // ── Normal Items ──────────────────────────────────────────────
+
+    #[Test]
+    public function normalItemDecreasesSellInByOne(): void
     {
-        $items = [new Item('foo', 0, 0)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        // Name should remain unchanged
-        $this->assertSame('foo', $items[0]->name);
-        // sellIn should decrease by 1
-        $this->assertSame(-1, $items[0]->sellIn);
-        // quality should not go below 0
+        $items = [new Item('Elixir of the Mongoose', 10, 20)];
+        $this->updateOnce($items);
+
+        $this->assertSame(9, $items[0]->sellIn);
+    }
+
+    #[Test]
+    public function normalItemDecreasesQualityByOne(): void
+    {
+        $items = [new Item('+5 Dexterity Vest', 10, 20)];
+        $this->updateOnce($items);
+
+        $this->assertSame(19, $items[0]->quality);
+    }
+
+    #[Test]
+    public function normalItemDegradesTwiceAsFastAfterSellDate(): void
+    {
+        $items = [new Item('+5 Dexterity Vest', 0, 10)];
+        $this->updateOnce($items);
+
+        $this->assertSame(8, $items[0]->quality);
+    }
+
+    #[Test]
+    public function normalItemDegradesTwiceAsFastWellPastSellDate(): void
+    {
+        $items = [new Item('+5 Dexterity Vest', -5, 10)];
+        $this->updateOnce($items);
+
+        $this->assertSame(8, $items[0]->quality);
+    }
+
+    #[Test]
+    public function normalItemQualityNeverNegative(): void
+    {
+        $items = [new Item('+5 Dexterity Vest', 5, 0)];
+        $this->updateOnce($items);
+
         $this->assertSame(0, $items[0]->quality);
     }
 
-    public function testNormalItemBeforeSellDate(): void
+    #[Test]
+    public function normalItemQualityNeverNegativeAfterSellDate(): void
     {
-        $items = [new Item('Normal Item', 5, 10)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        $this->assertSame('Normal Item', $items[0]->name);
-        $this->assertSame(4, $items[0]->sellIn);
-        $this->assertSame(9, $items[0]->quality); // Quality decreases by 1
+        $items = [new Item('+5 Dexterity Vest', -1, 1)];
+        $this->updateOnce($items);
+
+        $this->assertSame(0, $items[0]->quality);
     }
 
-    public function testNormalItemAfterSellDate(): void
+    #[Test]
+    public function normalItemQualityStaysAtZeroAfterSellDate(): void
     {
-        $items = [new Item('Normal Item', -1, 10)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        $this->assertSame('Normal Item', $items[0]->name);
-        $this->assertSame(-2, $items[0]->sellIn);
-        $this->assertSame(8, $items[0]->quality); // Quality decreases by 2 after sell date
+        $items = [new Item('+5 Dexterity Vest', -1, 0)];
+        $this->updateOnce($items);
+
+        $this->assertSame(0, $items[0]->quality);
     }
 
-    public function testAgedBrieBeforeSellDate(): void
+    #[Test]
+    public function normalItemNameDoesNotChange(): void
+    {
+        $items = [new Item('foo', 5, 5)];
+        $this->updateOnce($items);
+
+        $this->assertSame('foo', $items[0]->name);
+    }
+
+    // ── Aged Brie ─────────────────────────────────────────────────
+
+    #[Test]
+    public function agedBrieIncreasesQualityBeforeSellDate(): void
+    {
+        $items = [new Item('Aged Brie', 5, 10)];
+        $this->updateOnce($items);
+
+        $this->assertSame(11, $items[0]->quality);
+    }
+
+    #[Test]
+    public function agedBrieIncreasesQualityTwiceAfterSellDate(): void
+    {
+        $items = [new Item('Aged Brie', 0, 10)];
+        $this->updateOnce($items);
+
+        $this->assertSame(12, $items[0]->quality);
+    }
+
+    #[Test]
+    public function agedBrieQualityNeverExceeds50(): void
+    {
+        $items = [new Item('Aged Brie', 5, 50)];
+        $this->updateOnce($items);
+
+        $this->assertSame(50, $items[0]->quality);
+    }
+
+    #[Test]
+    public function agedBrieQualityNeverExceeds50AfterSellDate(): void
+    {
+        $items = [new Item('Aged Brie', -1, 49)];
+        $this->updateOnce($items);
+
+        $this->assertSame(50, $items[0]->quality);
+    }
+
+    #[Test]
+    public function agedBrieAt50StaysAt50AfterSellDate(): void
+    {
+        $items = [new Item('Aged Brie', -1, 50)];
+        $this->updateOnce($items);
+
+        $this->assertSame(50, $items[0]->quality);
+    }
+
+    #[Test]
+    public function agedBrieDecreasesSellIn(): void
     {
         $items = [new Item('Aged Brie', 2, 0)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        $this->assertSame('Aged Brie', $items[0]->name);
+        $this->updateOnce($items);
+
         $this->assertSame(1, $items[0]->sellIn);
-        $this->assertSame(1, $items[0]->quality); // Aged Brie increases in quality
     }
 
-    public function testAgedBrieAfterSellDate(): void
+    // ── Sulfuras ──────────────────────────────────────────────────
+
+    #[Test]
+    public function sulfurasNeverChangesSellIn(): void
     {
-        $items = [new Item('Aged Brie', -1, 1)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        $this->assertSame('Aged Brie', $items[0]->name);
-        $this->assertSame(-2, $items[0]->sellIn);
-        $this->assertSame(3, $items[0]->quality); // Aged Brie increases by 2 after sell date
+        $items = [new Item('Sulfuras, Hand of Ragnaros', 5, 80)];
+        $this->updateOnce($items);
+
+        $this->assertSame(5, $items[0]->sellIn);
     }
 
-    public function testAgedBrieMaxQuality(): void
+    #[Test]
+    public function sulfurasNeverChangesQuality(): void
     {
-        $items = [new Item('Aged Brie', 2, 50)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        $this->assertSame('Aged Brie', $items[0]->name);
-        $this->assertSame(1, $items[0]->sellIn);
-        $this->assertSame(50, $items[0]->quality); // Quality cannot exceed 50
+        $items = [new Item('Sulfuras, Hand of Ragnaros', 5, 80)];
+        $this->updateOnce($items);
+
+        $this->assertSame(80, $items[0]->quality);
     }
 
-    public function testSulfurasNeverChanges(): void
-    {
-        $items = [new Item('Sulfuras, Hand of Ragnaros', 0, 80)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        $this->assertSame('Sulfuras, Hand of Ragnaros', $items[0]->name);
-        $this->assertSame(0, $items[0]->sellIn); // sellIn doesn't change
-        $this->assertSame(80, $items[0]->quality); // Quality doesn't change
-    }
-
-    public function testSulfurasWithNegativeSellIn(): void
+    #[Test]
+    public function sulfurasWithNegativeSellIn(): void
     {
         $items = [new Item('Sulfuras, Hand of Ragnaros', -1, 80)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        $this->assertSame('Sulfuras, Hand of Ragnaros', $items[0]->name);
-        $this->assertSame(-1, $items[0]->sellIn); // sellIn doesn't change
-        $this->assertSame(80, $items[0]->quality); // Quality doesn't change
+        $this->updateOnce($items);
+
+        $this->assertSame(-1, $items[0]->sellIn);
+        $this->assertSame(80, $items[0]->quality);
     }
 
-    public function testBackstagePassesLongBeforeConcert(): void
+    #[Test]
+    public function sulfurasWithZeroSellIn(): void
+    {
+        $items = [new Item('Sulfuras, Hand of Ragnaros', 0, 80)];
+        $this->updateOnce($items);
+
+        $this->assertSame(0, $items[0]->sellIn);
+        $this->assertSame(80, $items[0]->quality);
+    }
+
+    // ── Backstage Passes ──────────────────────────────────────────
+
+    #[Test]
+    public function backstagePassIncreasesBy1WhenMoreThan10Days(): void
     {
         $items = [new Item('Backstage passes to a TAFKAL80ETC concert', 15, 20)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        $this->assertSame('Backstage passes to a TAFKAL80ETC concert', $items[0]->name);
-        $this->assertSame(14, $items[0]->sellIn);
-        $this->assertSame(21, $items[0]->quality); // Quality increases by 1
+        $this->updateOnce($items);
+
+        $this->assertSame(21, $items[0]->quality);
     }
 
-    public function testBackstagePassesMediumBeforeConcert(): void
+    #[Test]
+    public function backstagePassIncreasesBy1At11Days(): void
+    {
+        $items = [new Item('Backstage passes to a TAFKAL80ETC concert', 11, 20)];
+        $this->updateOnce($items);
+
+        // sellIn becomes 10 → 10 is NOT < 10, so only +1 base
+        $this->assertSame(21, $items[0]->quality);
+    }
+
+    #[Test]
+    public function backstagePassIncreasesBy2At10Days(): void
     {
         $items = [new Item('Backstage passes to a TAFKAL80ETC concert', 10, 20)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        $this->assertSame('Backstage passes to a TAFKAL80ETC concert', $items[0]->name);
-        $this->assertSame(9, $items[0]->sellIn);
-        $this->assertSame(22, $items[0]->quality); // Quality increases by 2 when 10 days or less
+        $this->updateOnce($items);
+
+        $this->assertSame(22, $items[0]->quality);
     }
 
-    public function testBackstagePassesShortBeforeConcert(): void
+    #[Test]
+    public function backstagePassIncreasesBy2At7Days(): void
+    {
+        $items = [new Item('Backstage passes to a TAFKAL80ETC concert', 7, 20)];
+        $this->updateOnce($items);
+
+        $this->assertSame(22, $items[0]->quality);
+    }
+
+    #[Test]
+    public function backstagePassIncreasesBy2At6Days(): void
+    {
+        $items = [new Item('Backstage passes to a TAFKAL80ETC concert', 6, 20)];
+        $this->updateOnce($items);
+
+        // sellIn becomes 5 → 5 is NOT < 5, so +2
+        $this->assertSame(22, $items[0]->quality);
+    }
+
+    #[Test]
+    public function backstagePassIncreasesBy3At5Days(): void
     {
         $items = [new Item('Backstage passes to a TAFKAL80ETC concert', 5, 20)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        $this->assertSame('Backstage passes to a TAFKAL80ETC concert', $items[0]->name);
-        $this->assertSame(4, $items[0]->sellIn);
-        $this->assertSame(23, $items[0]->quality); // Quality increases by 3 when 5 days or less
+        $this->updateOnce($items);
+
+        $this->assertSame(23, $items[0]->quality);
     }
 
-    public function testBackstagePassesAfterConcert(): void
+    #[Test]
+    public function backstagePassIncreasesBy3At1Day(): void
     {
-        $items = [new Item('Backstage passes to a TAFKAL80ETC concert', -1, 20)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        $this->assertSame('Backstage passes to a TAFKAL80ETC concert', $items[0]->name);
-        $this->assertSame(-2, $items[0]->sellIn);
-        $this->assertSame(0, $items[0]->quality); // Quality drops to 0 after concert
+        $items = [new Item('Backstage passes to a TAFKAL80ETC concert', 1, 20)];
+        $this->updateOnce($items);
+
+        $this->assertSame(23, $items[0]->quality);
     }
 
-    public function testBackstagePassesMaxQuality(): void
+    #[Test]
+    public function backstagePassDropsToZeroAfterConcert(): void
+    {
+        $items = [new Item('Backstage passes to a TAFKAL80ETC concert', 0, 20)];
+        $this->updateOnce($items);
+
+        $this->assertSame(0, $items[0]->quality);
+    }
+
+    #[Test]
+    public function backstagePassStaysZeroAfterConcert(): void
+    {
+        $items = [new Item('Backstage passes to a TAFKAL80ETC concert', -1, 0)];
+        $this->updateOnce($items);
+
+        $this->assertSame(0, $items[0]->quality);
+    }
+
+    #[Test]
+    public function backstagePassQualityCappedAt50With3DayIncrease(): void
     {
         $items = [new Item('Backstage passes to a TAFKAL80ETC concert', 5, 49)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        $this->assertSame('Backstage passes to a TAFKAL80ETC concert', $items[0]->name);
-        $this->assertSame(4, $items[0]->sellIn);
-        $this->assertSame(50, $items[0]->quality); // Quality cannot exceed 50
+        $this->updateOnce($items);
+
+        $this->assertSame(50, $items[0]->quality);
     }
 
-    public function testConjuredItemBeforeSellDate(): void
+    #[Test]
+    public function backstagePassQualityCappedAt50With2DayIncrease(): void
     {
-        // Conjured items now correctly degrade twice as fast as normal items
+        $items = [new Item('Backstage passes to a TAFKAL80ETC concert', 10, 49)];
+        $this->updateOnce($items);
+
+        $this->assertSame(50, $items[0]->quality);
+    }
+
+    #[Test]
+    public function backstagePassAt50StaysAt50(): void
+    {
+        $items = [new Item('Backstage passes to a TAFKAL80ETC concert', 15, 50)];
+        $this->updateOnce($items);
+
+        $this->assertSame(50, $items[0]->quality);
+    }
+
+    #[Test]
+    public function backstagePassDecreasesSellIn(): void
+    {
+        $items = [new Item('Backstage passes to a TAFKAL80ETC concert', 15, 20)];
+        $this->updateOnce($items);
+
+        $this->assertSame(14, $items[0]->sellIn);
+    }
+
+    // ── Conjured Items ────────────────────────────────────────────
+
+    #[Test]
+    public function conjuredDegradesTwiceAsFastBeforeSellDate(): void
+    {
+        $items = [new Item('Conjured Mana Cake', 5, 10)];
+        $this->updateOnce($items);
+
+        $this->assertSame(8, $items[0]->quality);
+    }
+
+    #[Test]
+    public function conjuredDegradesFourTimesAfterSellDate(): void
+    {
+        $items = [new Item('Conjured Mana Cake', 0, 10)];
+        $this->updateOnce($items);
+
+        $this->assertSame(6, $items[0]->quality);
+    }
+
+    #[Test]
+    public function conjuredQualityNeverNegative(): void
+    {
+        $items = [new Item('Conjured Mana Cake', 5, 1)];
+        $this->updateOnce($items);
+
+        $this->assertSame(0, $items[0]->quality);
+    }
+
+    #[Test]
+    public function conjuredQualityNeverNegativeAfterSellDate(): void
+    {
+        $items = [new Item('Conjured Mana Cake', -1, 3)];
+        $this->updateOnce($items);
+
+        $this->assertSame(0, $items[0]->quality);
+    }
+
+    #[Test]
+    public function conjuredAtZeroQualityStaysAtZero(): void
+    {
+        $items = [new Item('Conjured Mana Cake', 5, 0)];
+        $this->updateOnce($items);
+
+        $this->assertSame(0, $items[0]->quality);
+    }
+
+    #[Test]
+    public function conjuredDecreasesSellIn(): void
+    {
         $items = [new Item('Conjured Mana Cake', 3, 6)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        $this->assertSame('Conjured Mana Cake', $items[0]->name);
+        $this->updateOnce($items);
+
         $this->assertSame(2, $items[0]->sellIn);
-        $this->assertSame(4, $items[0]->quality); // Degrades by 2 instead of 1
     }
 
-    public function testConjuredItemAfterSellDate(): void
+    #[Test]
+    public function conjuredWithDifferentNamePrefix(): void
     {
-        // Conjured items degrade 4x as fast after sell date (2x base * 2x expired)
-        $items = [new Item('Conjured Mana Cake', -1, 6)];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        $this->assertSame('Conjured Mana Cake', $items[0]->name);
-        $this->assertSame(-2, $items[0]->sellIn);
-        $this->assertSame(2, $items[0]->quality); // Degrades by 4 after sell date
+        $items = [new Item('Conjured Dark Blade', 5, 10)];
+        $this->updateOnce($items);
+
+        $this->assertSame(8, $items[0]->quality);
     }
 
-    public function testQualityNeverNegative(): void
+    // ── Boundary / Edge Cases ─────────────────────────────────────
+
+    #[Test]
+    public function sellInTransitionFromPositiveToNegative(): void
     {
-        $items = [new Item('Normal Item', 2, 0)];
+        $items = [new Item('+5 Dexterity Vest', 0, 10)];
+        $this->updateOnce($items);
+
+        $this->assertSame(-1, $items[0]->sellIn);
+        $this->assertSame(8, $items[0]->quality);
+    }
+
+    #[Test]
+    public function multipleUpdatesNormalItem(): void
+    {
+        $items = [new Item('Elixir of the Mongoose', 3, 8)];
         $gildedRose = new GildedRose($items);
+
         $gildedRose->updateQuality();
-        
-        $this->assertSame('Normal Item', $items[0]->name);
+        $this->assertSame(2, $items[0]->sellIn);
+        $this->assertSame(7, $items[0]->quality);
+
+        $gildedRose->updateQuality();
         $this->assertSame(1, $items[0]->sellIn);
-        $this->assertSame(0, $items[0]->quality); // Quality should never go below 0
+        $this->assertSame(6, $items[0]->quality);
+
+        $gildedRose->updateQuality();
+        $this->assertSame(0, $items[0]->sellIn);
+        $this->assertSame(5, $items[0]->quality);
+
+        $gildedRose->updateQuality();
+        $this->assertSame(-1, $items[0]->sellIn);
+        $this->assertSame(3, $items[0]->quality);
+
+        $gildedRose->updateQuality();
+        $this->assertSame(-2, $items[0]->sellIn);
+        $this->assertSame(1, $items[0]->quality);
+
+        $gildedRose->updateQuality();
+        $this->assertSame(-3, $items[0]->sellIn);
+        $this->assertSame(0, $items[0]->quality);
     }
 
-    public function testMultipleItems(): void
+    #[Test]
+    public function multipleUpdateBackstagePassThroughConcertDay(): void
+    {
+        $items = [new Item('Backstage passes to a TAFKAL80ETC concert', 2, 20)];
+        $gildedRose = new GildedRose($items);
+
+        $gildedRose->updateQuality();
+        $this->assertSame(1, $items[0]->sellIn);
+        $this->assertSame(23, $items[0]->quality);
+
+        $gildedRose->updateQuality();
+        $this->assertSame(0, $items[0]->sellIn);
+        $this->assertSame(26, $items[0]->quality);
+
+        $gildedRose->updateQuality();
+        $this->assertSame(-1, $items[0]->sellIn);
+        $this->assertSame(0, $items[0]->quality);
+    }
+
+    #[Test]
+    public function multipleItemsProcessedIndependently(): void
     {
         $items = [
             new Item('+5 Dexterity Vest', 10, 20),
             new Item('Aged Brie', 2, 0),
             new Item('Sulfuras, Hand of Ragnaros', 0, 80),
+            new Item('Backstage passes to a TAFKAL80ETC concert', 5, 30),
+            new Item('Conjured Mana Cake', 3, 6),
         ];
-        $gildedRose = new GildedRose($items);
-        $gildedRose->updateQuality();
-        
-        // Normal item
-        $this->assertSame('+5 Dexterity Vest', $items[0]->name);
-        $this->assertSame(9, $items[0]->sellIn);
+        $this->updateOnce($items);
+
         $this->assertSame(19, $items[0]->quality);
-        
-        // Aged Brie
-        $this->assertSame('Aged Brie', $items[1]->name);
-        $this->assertSame(1, $items[1]->sellIn);
         $this->assertSame(1, $items[1]->quality);
-        
-        // Sulfuras
-        $this->assertSame('Sulfuras, Hand of Ragnaros', $items[2]->name);
-        $this->assertSame(0, $items[2]->sellIn);
         $this->assertSame(80, $items[2]->quality);
+        $this->assertSame(33, $items[3]->quality);
+        $this->assertSame(4, $items[4]->quality);
+    }
+
+    // ── Handler Resolution / Error ────────────────────────────────
+
+    #[Test]
+    public function throwsExceptionWhenNoHandlerFound(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('No handler found for item');
+
+        $items = [new Item('Mystery Item', 5, 5)];
+        $gildedRose = new GildedRose($items, []);
+        $gildedRose->updateQuality();
+    }
+
+    // ── Item __toString ───────────────────────────────────────────
+
+    #[Test]
+    public function itemToString(): void
+    {
+        $item = new Item('Aged Brie', 2, 25);
+
+        $this->assertSame('Aged Brie, 2, 25', (string) $item);
+    }
+
+    #[Test]
+    public function itemToStringWithNegativeSellIn(): void
+    {
+        $item = new Item('foo', -1, 0);
+
+        $this->assertSame('foo, -1, 0', (string) $item);
+    }
+
+    // ── Helper ────────────────────────────────────────────────────
+
+    /** @param list<Item> $items */
+    private function updateOnce(array $items): void
+    {
+        (new GildedRose($items))->updateQuality();
     }
 }
